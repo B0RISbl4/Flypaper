@@ -22,6 +22,12 @@ def test_retry_after_seconds_is_respected():
     assert poll_delay(http_error(429, {"Retry-After": "42"}), 1, 10) == 42
 
 
+def test_retry_after_never_shortens_backoff():
+    for value in ("0", "-5", "Wed, 21 Oct 2015 07:28:00 GMT"):
+        assert poll_delay(http_error(429, {"Retry-After": value}), 1, 10) == 20
+        assert poll_delay(http_error(429, {"Retry-After": value}), 3, 10) == 80
+
+
 def test_backoff_grows_and_is_capped():
     assert poll_delay(http_error(429), 1, 10) == 20
     assert poll_delay(http_error(429), 3, 10) == 80

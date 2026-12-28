@@ -11,8 +11,12 @@ public/                         корень сайта — сервер отд�
 ├── index.html                  обои
 └── assets/
     ├── css/pages/wallpapers.css
-    ├── js/wallpapers/          небо, облака, цвета, демо-рейсы, main.js
+    ├── js/wallpapers/          main.js, цвета неба, облака, демо-рейсы, а также
+    │                           astronomy.js (солнце и луна), moon.js (диск луны), stars.js (звёзды, метеор),
+    │                           planets.js (положение и блеск планет),
+    │                           star-catalog.js (координаты и блеск 2900 звёзд, Yale Bright Star Catalogue)
     └── img/
+        ├── moon.jpg            карта Луны (NASA’s Scientific Visualization Studio, CGI Moon Kit)
         ├── liveries/           хвосты авиакомпаний по коду IATA: XX.png + empty.png
         └── shapes/             силуэты самолётов по типу ICAO
 

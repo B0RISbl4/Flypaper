@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:ital,wght@1,800&display=swap">
   <link rel="stylesheet" href="assets/css/pages/wallpapers.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
   <script type="module" src="assets/js/wallpapers/main.js"></script>
 </head>
 <body>
@@ -23,14 +22,17 @@
   <symbol id="i-dst" viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
 </svg>
 
-<div id="poster">
-  <div id="sky"><div id="stars"></div><div id="sun"></div><div id="moon"></div></div>
+<div id="poster" class="swap">
+  <div id="sky">
+    <div id="stars"></div>
+    <div id="bodies"><div id="sun"></div><div id="moon"><canvas id="moonDisc"></canvas></div></div>
+  </div>
   <svg id="cf" class="clouds layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMinYMax slice"></svg>
   <svg id="cm" class="clouds layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMinYMax slice"></svg>
   <div id="far" class="layer dyn"><svg id="planeSvg"></svg></div>
   <svg id="cc" class="clouds layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMinYMax slice"></svg>
   <svg id="cn" class="clouds layer" viewBox="0 0 1600 1000" preserveAspectRatio="xMinYMax slice"></svg>
-  <img id="tail" class="layer dyn" alt="Хвост самолёта с ливреей авиакомпании" hidden>
+  <img id="tail" class="layer dyn off" alt="Хвост самолёта с ливреей авиакомпании">
   <div id="grain"></div>
 
   <div id="demoNote">демо-режим</div>
@@ -47,7 +49,7 @@
       <hr>
       <div class="specs">
       <div class="row"><svg class="ic f"><use href="#i-plane"/></svg><span class="k">Aircraft</span><span class="v" id="vModel"></span></div>
-      <div class="row"><svg class="ic"><use href="#i-reg"/></svg><span class="k">Registration</span><span class="v" id="vReg"><span id="registrationText"></span> <img class="flag" id="countryFlag" alt=""></span></div>
+      <div class="row"><svg class="ic"><use href="#i-reg"/></svg><span class="k">Registration</span><span class="v" id="vReg"><span id="registrationText"></span> <img class="flag off" id="countryFlag" alt=""></span></div>
       </div>
       <hr>
       <div class="specs">

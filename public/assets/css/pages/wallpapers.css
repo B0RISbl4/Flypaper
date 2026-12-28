@@ -22,19 +22,41 @@ body {
 }
 #sky,
 #stars,
+#bodies,
 #far { position: absolute; inset: 0; }
-#stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; }
+#stars { overflow: hidden; }
+#stars canvas { display: block; width: 100%; height: 100%; }
+/* метеор: голова справа, хвост тает влево; угол и движение задаёт stars.js */
+#stars b {
+  position: absolute;
+  height: 2px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgba(190, 215, 255, .5) 55%, #fff);
+  transform-origin: 0 50%;
+}
+
+/* солнце и луна заходят за дымку у горизонта */
+#bodies {
+  -webkit-mask-image: linear-gradient(#000 calc(var(--horizon) - 1vh), transparent var(--horizon));
+  mask-image: linear-gradient(#000 calc(var(--horizon) - 1vh), transparent var(--horizon));
+}
 #sun,
-#moon { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
-#sun { width: 5.2vmin; height: 5.2vmin; }
-#moon { width: 3.8vmin; height: 3.8vmin; background: #e8ecf5; box-shadow: 0 0 24px rgba(220, 230, 255, .5); }
+#moon { position: absolute; display: none; border-radius: 50%; transform: translate(-50%, -50%); }
+#moon::before {
+  content: "";
+  position: absolute;
+  inset: -200%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(214, 226, 255, .3) 18%, rgba(214, 226, 255, .14) 32%, rgba(214, 226, 255, .05) 55%, transparent);
+  opacity: var(--halo, 0);
+}
+#moonDisc { position: relative; display: block; width: 100%; height: 100%; }
 
 .layer { position: absolute; will-change: transform; }
 .clouds { left: -5%; bottom: -5%; width: 110%; height: 110%; fill: var(--c); }
 #planeSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #planeSvg .plane { color: var(--plane); }
 #tail { right: -44px; bottom: -17.6px; height: var(--th); width: auto; }
-#tail[hidden] { display: none; }
 
 #grain {
   position: absolute;
@@ -46,7 +68,9 @@ body {
 }
 
 .dyn { transition: opacity 1.5s ease; }
-#poster.swap .dyn { opacity: 0; }
+.dyn.off,
+.dyn.swap,
+.swap .dyn { opacity: 0; }
 
 .sprite { position: absolute; }
 
@@ -91,7 +115,8 @@ body {
 .row { display: contents; }
 .row .k { text-transform: uppercase; letter-spacing: .05em; opacity: .8; white-space: nowrap; }
 .row .v { font-weight: 600; }
-.flag { width: 1.25em; height: .9em; object-fit: cover; vertical-align: -.08em; }
+.flag { width: 1.25em; height: .9em; object-fit: cover; vertical-align: -.08em; transition: opacity 1.5s ease; }
+.flag.off { opacity: 0; }
 .ic {
   width: 1.25em;
   height: 1.25em;
