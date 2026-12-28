@@ -2,7 +2,6 @@ import logging
 
 from . import config, pollers
 from .app import make_server
-from .guestbook import Guestbook
 
 
 def main():
@@ -12,7 +11,7 @@ def main():
 
     state = pollers.State()
     pollers.start(state)
-    server = make_server(config.HOST, config.PORT, state, config.PUBLIC_DIR, Guestbook(config.GUESTBOOK_FILE))
+    server = make_server(config.HOST, config.PORT, state, config.PUBLIC_DIR)
     logging.getLogger("flypaper").info("Flypaper: http://%s:%s (сайт: %s)", config.HOST, config.PORT, config.PUBLIC_DIR)
     try:
         server.serve_forever()

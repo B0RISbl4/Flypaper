@@ -107,24 +107,18 @@ body {
 #poster.empty #clear { display: block; }
 #poster.empty .data { display: none; }
 
-#site {
+#demoNote {
+  display: none;
   position: absolute;
   z-index: 6;
   top: 4.2vh;
   right: 3vw;
-  text-align: right;
-  font-size: clamp(12px, 1.9vh, 20px);
-  letter-spacing: .12em;
+  font-size: clamp(9px, 1.4vh, 15px);
+  letter-spacing: .08em;
   text-transform: uppercase;
-  color: var(--ink);
-  text-decoration: none;
   text-shadow: 0 1px 8px rgba(4, 14, 40, .35);
-  opacity: .6;
-  transition: opacity .2s;
+  opacity: .5;
 }
-#site:hover,
-#site:focus-visible { opacity: 1; }
-#demoNote { display: none; margin-top: .4em; font-size: .75em; letter-spacing: .08em; opacity: .8; }
 #poster.demo #demoNote { display: block; }
 
 @media (max-width: 700px) {

@@ -5,8 +5,7 @@ from dataclasses import asdict, dataclass
 
 from FlightRadarAPI import FlightRadar24API
 
-from .board import fetch_board
-from .config import AIRCRAFT_POLL_S, BOARD_POLL_S
+from .config import AIRCRAFT_POLL_S
 from .flights import DETAIL_FIELDS, fetch_nearby
 from .ratelimit import is_rate_limited, poll_delay
 
@@ -16,7 +15,6 @@ log = logging.getLogger(__name__)
 @dataclass
 class State:
     aircraft: dict | None = None
-    board: dict | None = None
 
 
 def carry_over_details(selected: dict | None, previous: dict | None) -> dict | None:
@@ -55,21 +53,5 @@ def poll_aircraft(state: State) -> None:
         time.sleep(delay)
 
 
-def poll_board(state: State) -> None:
-    api = FlightRadar24API()
-    rate_limit_streak = 0
-    while True:
-        error = None
-        try:
-            state.board = fetch_board(api)
-            rate_limit_streak = 0
-        except Exception as e:
-            error = e
-            rate_limit_streak = rate_limit_streak + 1 if is_rate_limited(error) else 0
-            log.warning("board poll failed: %s", error)
-        time.sleep(poll_delay(error, rate_limit_streak, BOARD_POLL_S))
-
-
 def start(state: State) -> None:
-    for target in (poll_aircraft, poll_board):
-        threading.Thread(target=target, args=(state,), name=target.__name__, daemon=True).start()
+    threading.Thread(target=poll_aircraft, args=(state,), name="poll_aircraft", daemon=True).start()
