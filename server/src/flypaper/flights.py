@@ -3,9 +3,8 @@ import math
 import time
 from dataclasses import dataclass
 
-from FlightRadarAPI import FlightRadar24API
-
 from .config import AIRCRAFT_POLL_S, LAT, LON, RADIUS_M
+from .fr24 import FR24Client, Flight, PollingPaused
 from .ratelimit import is_rate_limited, poll_delay
 from .registration import registration_country
 
@@ -33,7 +32,7 @@ class Aircraft:
     registration_country_iso2: str
     aircraft_age: str
     alt_m: float
-    speed_kt: float
+    speed_kt: float | None
     dist_m: float
     bearing: float
     heading: float | None
@@ -48,7 +47,7 @@ def haversine(lat1, lon1, lat2, lon2):
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dp, dl = p2 - p1, math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * R_EARTH * math.asin(math.sqrt(a))
+    return 2 * R_EARTH * math.asin(math.sqrt(min(1, a)))
 
 
 def bearing(lat1, lon1, lat2, lon2):
@@ -59,9 +58,8 @@ def bearing(lat1, lon1, lat2, lon2):
     return (math.degrees(math.atan2(y, x)) + 360) % 360
 
 
-def aircraft_profile(api: FlightRadar24API, flight) -> dict[str, str]:
-    details = api.get_flight_details(flight)
-    flight.set_flight_details(details)
+def aircraft_profile(api: FR24Client, flight: Flight) -> dict[str, str]:
+    details = api.get_flight_details(flight.id)
     raw_aircraft = details.get("aircraft")
     raw_aircraft = raw_aircraft if isinstance(raw_aircraft, dict) else {}
     airports = details.get("airport")
@@ -91,38 +89,58 @@ def aircraft_profile(api: FlightRadar24API, flight) -> dict[str, str]:
             city = city.get("name") or city.get("text")
         return text(city)
 
-    country, country_iso2 = registration_country(text(getattr(flight, "registration", "")))
+    country, country_iso2 = registration_country(flight.registration)
+    model = raw_aircraft.get("model")
     return {
         "origin_city": airport_city("origin"),
         "dest_city": airport_city("destination"),
-        "model_name": text(getattr(flight, "aircraft_model", "")),
+        "model_name": text(model.get("text") if isinstance(model, dict) else model),
         "year_built": field("yearBuilt", "year_built", "builtYear", "built_year"),
         "serial_number": field("serialNumber", "serial_number", "serial", "msn"),
         "registration_country": country,
         "registration_country_iso2": country_iso2,
-        "aircraft_age": str(getattr(flight, "aircraft_age", "") or ""),
+        "aircraft_age": field("age"),
     }
 
 
+def search_bounds(lat: float, lon: float) -> list[str]:
+    """Рамка вокруг круга поиска в формате FR24. На линии дат нужны две рамки."""
+    radius = RADIUS_M / R_EARTH
+    dy = math.degrees(radius)
+    north, south = min(90, lat + dy), max(-90, lat - dy)
+    if north == 90 or south == -90:
+        return [f"{north},{south},-180,180"]
+
+    dx = math.degrees(math.asin(math.sin(radius) / math.cos(math.radians(lat))))
+    west, east = lon - dx, lon + dx
+    if west < -180:
+        return [f"{north},{south},{west + 360},180", f"{north},{south},-180,{east}"]
+    if east > 180:
+        return [f"{north},{south},{west},180", f"{north},{south},-180,{east - 360}"]
+    return [f"{north},{south},{west},{east}"]
+
+
 def fetch_nearby(
-    api: FlightRadar24API,
+    api: FR24Client,
     detailed_registration: str | None = None,
     detailed_route: tuple[str, str] | None = None,
+    *,
+    lat: float = LAT,
+    lon: float = LON,
 ) -> list[Aircraft]:
-    bounds = api.get_bounds_by_point(LAT, LON, RADIUS_M)
+    flights = (f for bounds in search_bounds(lat, lon) for f in api.get_flights(bounds=bounds))
     result = []
-    for f in api.get_flights(bounds=bounds):
+    for f in flights:
         if f.on_ground:
             continue
-        d = haversine(LAT, LON, f.latitude, f.longitude)
+        d = haversine(lat, lon, f.latitude, f.longitude)
+        if d > RADIUS_M:
+            continue
         alt = f.altitude * FT
-        heading = f.heading
-        if not isinstance(heading, (int, float)) or not math.isfinite(heading):
-            heading = None
         aircraft = Aircraft(
             callsign=f.callsign or f.registration,
             type=f.aircraft_code,
-            registration="" if f.registration in (None, "N/A") else f.registration,
+            registration=f.registration,
             airline=f.airline_icao,
             airline_iata=f.airline_iata,
             origin=f.origin_airport_iata,
@@ -138,8 +156,8 @@ def fetch_nearby(
             alt_m=alt,
             speed_kt=f.ground_speed,
             dist_m=d,
-            bearing=bearing(LAT, LON, f.latitude, f.longitude),
-            heading=heading,
+            bearing=bearing(lat, lon, f.latitude, f.longitude),
+            heading=f.heading,
             elevation=math.degrees(math.atan2(alt, d)),
         )
         result.append((aircraft, f))
@@ -152,6 +170,8 @@ def fetch_nearby(
             try:
                 profile = aircraft_profile(api, flight)
             except Exception as error:
+                if is_rate_limited(error) or isinstance(error, PollingPaused):
+                    raise
                 log.warning("aircraft details unavailable for %s: %s", selected.registration, error)
             else:
                 for name, value in profile.items():
@@ -161,7 +181,7 @@ def fetch_nearby(
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    api = FlightRadar24API()
+    api = FR24Client()
     rate_limit_streak = 0
     while True:
         error = None

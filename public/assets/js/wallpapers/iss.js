@@ -37,7 +37,7 @@ export function createISS(el, lat, lon, project) {
   refresh();
   setInterval(refresh, 60000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) refresh();
+    if (!document.hidden && !positionAt(track, Date.now() + 60000)) refresh();
   });
 
   return function drawISS(now) {

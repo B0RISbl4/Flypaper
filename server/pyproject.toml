@@ -8,7 +8,6 @@ version = "0.2.0"
 description = "Сервер живых обоев Flypaper: статика и ближайший самолёт"
 requires-python = ">=3.10"
 dependencies = [
-    "FlightRadarAPI>=1.6",
     "flydenity==0.1.6",
     "sgp4>=2.24,<3",
 ]

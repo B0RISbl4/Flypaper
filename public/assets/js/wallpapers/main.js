@@ -5,23 +5,46 @@ import { drawMoon } from "./moon.js";
 import { createStars, updateStars } from "./stars.js";
 import { createISS } from "./iss.js";
 import { bank, CLOUD_LAYERS } from "./clouds.js";
-import { DEMO_FLIGHTS } from "./demo.js";
 
-const LAT = 59.938744, LON = 30.314166;      // те же, что в server/src/flypaper/config.py
+function observerPoint(search) {
+  const params = new URLSearchParams(search);
+  const lat = [...params.getAll("lat"), ...params.getAll("latitude")];
+  const lon = [...params.getAll("lon"), ...params.getAll("lng"), ...params.getAll("longitude")];
+  const defaults = { lat: 59.938744, lon: 30.314166 };   // server/src/flypaper/config.py
+  if (!lat.length && !lon.length) return defaults;
+
+  function coordinate(values, limit) {
+    if (values.length !== 1) return null;
+    const text = values[0].trim().replace(",", ".");
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return null;
+    const value = Number(text);
+    return Math.abs(value) <= limit ? value : null;
+  }
+  const latitude = coordinate(lat, 90), longitude = coordinate(lon, 180);
+  if (latitude === null || longitude === null) return { ...defaults, invalid: true };
+  return { lat: latitude, lon: longitude, custom: true };
+}
+
+const { lat: LAT, lon: LON, custom, invalid } = observerPoint(location.search);
 const VIEW = 245, FOV = 110, HOR = 1;         // азимут центра экрана, наименьшая ширина обзора, высота горизонта
 const TOP_ALT = 60;                          // высота над горизонтом у верхнего края экрана, градусы
 const RAD = Math.PI / 180;
 const DISC = .026 / .2666;                   // радиус светила: доля меньшей стороны экрана на градус (≈ ×6 к реальному)
 
 const API = new URL("../../../api/aircraft", import.meta.url);
+if (custom) {
+  API.search = new URLSearchParams({ lat: LAT, lon: LON });
+  document.title = `Flypaper · ${LAT}, ${LON}`;
+}
 const SHAPE_DIR = new URL("../../img/shapes/", import.meta.url);
-const SHAPES = { default: "B738.svg" };
+const SHAPES = { default: "B738.svg", A109: "EC35.svg" };  // близкий силуэт вертолёта из каталога
 const LIVERY_DIR = new URL("../../img/liveries/", import.meta.url);
 const EMPTY_TAIL = new URL("empty.png", LIVERY_DIR).href;
 const F = { airline: "airline_name", originCity: "origin_city", destCity: "dest_city", heading: "heading" };
 
 const $ = id => document.getElementById(id);
 const poster = $("poster");
+if (invalid) $("locationNote").hidden = false;
 
 createStars($("stars"));
 const drawISS = createISS($("iss"), LAT, LON, project);
@@ -145,7 +168,7 @@ const NS = "http://www.w3.org/2000/svg";
 const shapeCache = {};
 const shapeFile = a => {
   const type = typeof a.type === "string" ? a.type.toUpperCase() : "";
-  return /^[A-Z0-9]{1,4}$/.test(type) ? `${type}.svg` : SHAPES.default;
+  return /^[A-Z0-9]{1,4}$/.test(type) ? SHAPES[type] || `${type}.svg` : SHAPES.default;
 };
 function shapeDoc(file) {
   return shapeCache[file] ||= fetch(new URL(file, SHAPE_DIR)).then(r => {
@@ -316,30 +339,47 @@ async function update(aircraft) {
   }
 }
 
-let demo = false;
-
 async function fetchAircraft() {
-  if (!demo) {
-    try {
-      const response = await fetch(API, { cache: "no-store" });
-      if (!response.ok) throw new Error(`api: ${response.status}`);
-      return (await response.json()).aircraft;
-    } catch (e) {
-      if (latest !== undefined) throw e;           // сервер был — это временный сбой
-      demo = true;
-      poster.classList.add("demo");
-    }
+  const request = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 8000);
+  try {
+    const response = await fetch(API, { cache: "no-store", signal: request.signal });
+    if (response.status === 202) return undefined;
+    if (response.status !== 200) return null;
+    const { aircraft, location } = await response.json();
+    // Старый сервер игнорирует координаты и всегда отдаёт рейс из Петербурга.
+    if (custom && (location?.lat !== LAT || location?.lon !== LON)) return null;
+    return aircraft ?? null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
   }
-  return DEMO_FLIGHTS[Math.floor(Date.now() / 60000) % DEMO_FLIGHTS.length];
 }
 
+let nextAircraftPoll = 0, aircraftTimer;
 async function tick() {
-  try {
-    await update(await fetchAircraft());
-  } catch (e) {}
+  clearTimeout(aircraftTimer);
+  const delay = nextAircraftPoll - performance.now();
+  if (delay > 0) {
+    aircraftTimer = setTimeout(tick, delay);
+    return;
+  }
+  nextAircraftPoll = performance.now() + 10000;
+  aircraftTimer = setTimeout(tick, 10000);
+  const aircraft = await fetchAircraft();
+  if (aircraft === undefined) {
+    // Сервер ещё ждёт первый результат. Проверяем локальный кэш раньше обычного.
+    clearTimeout(aircraftTimer);
+    nextAircraftPoll = performance.now() + 1000;
+    aircraftTimer = setTimeout(tick, 1000);
+    return update(null);
+  }
+  await update(aircraft);
 }
 
 addEventListener("resize", () => { render(new Date()); drawPlane(shown); });
 render(new Date());
 setInterval(() => render(new Date()), 1000);
-tick(); setInterval(tick, 10000);
+tick();
+document.addEventListener("visibilitychange", tick);

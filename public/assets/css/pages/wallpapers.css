@@ -143,23 +143,24 @@ body {
 #poster.empty #clear { display: block; }
 #poster.empty .data { display: none; }
 
-#demoNote {
-  display: none;
+#locationNote {
   position: absolute;
-  z-index: 6;
-  top: 4.2vh;
-  right: 3vw;
-  font-size: clamp(9px, 1.4vh, 15px);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 8px rgba(4, 14, 40, .35);
-  opacity: .5;
+  bottom: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  box-sizing: border-box;
+  padding: .6em 1em;
+  border-radius: .4em;
+  background: rgba(4, 14, 40, .78);
+  font: 14px/1.4 "Segoe UI", sans-serif;
+  text-align: center;
 }
-#poster.demo #demoNote { display: block; }
 
 @media (max-width: 700px) {
   #poster { --th: min(46vh, 64vw); }
   #info { width: auto; }
   #airline { font-size: clamp(32px, 11vw, 56px); }
-  #route, #info hr, .specs, #clear, #demoNote { display: none !important; }
+  #route, #info hr, .specs { display: none !important; }
 }
