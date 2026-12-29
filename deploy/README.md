@@ -2,7 +2,9 @@
 
 [GitHub Actions](https://github.com/B0RISbl4/Flypaper/actions/workflows/ci-cd.yml)
 запускает pytest на Python 3.10 и 3.12 и проверяет синтаксис модулей JavaScript
-при каждом push в `dev` и `main`, а также в pull request.
+при каждом push в `main`, а также в pull request. Push в `dev` сам по себе
+не запускает проверки. Если из `dev` уже открыт pull request, новые коммиты
+запускают проверки этого pull request.
 
 1. Отправьте изменения в `dev` и откройте pull request в `main`.
 2. Проверьте результаты тестов и объедините изменения.
