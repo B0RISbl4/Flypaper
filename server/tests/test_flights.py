@@ -38,6 +38,18 @@ def test_nearest_can_be_across_the_date_line():
     assert api.get_flights.call_count == 2
 
 
+@pytest.mark.parametrize("previous", [None, "UP-B3733"])
+def test_country_available_with_failed_or_skipped_details(previous):
+    api = Mock()
+    aircraft = flight("NEAR", 0, 0)
+    aircraft.registration = "UP-B3733"
+    api.get_flights.return_value = [aircraft]
+    api.get_flight_details.side_effect = TimeoutError()
+    selected, = fetch_nearby(api, detailed_registration=previous, lat=0, lon=0)
+    assert (selected.registration_country, selected.registration_country_iso2) == ("Kazakhstan", "KZ")
+    assert api.get_flight_details.call_count == (1 if previous is None else 0)
+
+
 def test_rate_limit_on_details_reaches_poller():
     api = Mock()
     aircraft = flight("NEAR", 0, 0)

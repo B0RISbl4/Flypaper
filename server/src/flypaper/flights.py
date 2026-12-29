@@ -39,8 +39,7 @@ class Aircraft:
     elevation: float
 
 
-DETAIL_FIELDS = ("model_name", "year_built", "serial_number",
-                 "registration_country", "registration_country_iso2", "aircraft_age")
+DETAIL_FIELDS = ("model_name", "year_built", "serial_number", "aircraft_age")
 
 
 def haversine(lat1, lon1, lat2, lon2):
@@ -89,7 +88,6 @@ def aircraft_profile(api: FR24Client, flight: Flight) -> dict[str, str]:
             city = city.get("name") or city.get("text")
         return text(city)
 
-    country, country_iso2 = registration_country(flight.registration)
     model = raw_aircraft.get("model")
     return {
         "origin_city": airport_city("origin"),
@@ -97,8 +95,6 @@ def aircraft_profile(api: FR24Client, flight: Flight) -> dict[str, str]:
         "model_name": text(model.get("text") if isinstance(model, dict) else model),
         "year_built": field("yearBuilt", "year_built", "builtYear", "built_year"),
         "serial_number": field("serialNumber", "serial_number", "serial", "msn"),
-        "registration_country": country,
-        "registration_country_iso2": country_iso2,
         "aircraft_age": field("age"),
     }
 
@@ -137,6 +133,7 @@ def fetch_nearby(
         if d > RADIUS_M:
             continue
         alt = f.altitude * FT
+        country, country_iso2 = registration_country(f.registration)
         aircraft = Aircraft(
             callsign=f.callsign or f.registration,
             type=f.aircraft_code,
@@ -150,8 +147,8 @@ def fetch_nearby(
             model_name="",
             year_built="",
             serial_number="",
-            registration_country="",
-            registration_country_iso2="",
+            registration_country=country,
+            registration_country_iso2=country_iso2,
             aircraft_age="",
             alt_m=alt,
             speed_kt=f.ground_speed,

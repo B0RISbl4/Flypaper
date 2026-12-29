@@ -48,6 +48,8 @@ def test_only_nearest_flight_needs_details_and_reuses_them():
     assert parse_qs(urlsplit(get.call_args_list[1].args[0].full_url).query) == {"flight": ["5678"]}
     assert feed.aircraft["callsign"] == "NWS308"
     assert feed.aircraft["airline"] == "NWS"
+    assert feed.aircraft["registration_country"] == "Russia"
+    assert feed.aircraft["registration_country_iso2"] == "RU"
     assert feed.aircraft["model_name"] == "Boeing 737"
     assert feed.aircraft["aircraft_age"] == "12"
     assert feed.aircraft["origin_city"] == "Omsk"
