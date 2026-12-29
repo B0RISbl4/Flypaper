@@ -67,6 +67,10 @@ $env:HOST="0.0.0.0"; $env:PORT="8000"; python -m flypaper
 `GET /api/aircraft` — `{"aircraft": {...}}`, ближайший к Петербургу самолёт или `null`.
 Фоновый поток опрашивает FlightRadar24 раз в 10 секунд.
 
+## CI/CD
+
+[Автоматические проверки, деплой из `main` и откат](deploy/README.md)
+
 ## Тесты
 
 ```

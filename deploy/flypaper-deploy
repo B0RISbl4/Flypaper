@@ -1,0 +1,76 @@
+#!/bin/bash
+# Installed by the administrator, outside the application checkout.
+set -euo pipefail
+umask 022
+cd /srv/flypaper
+exec 9>deploy.lock
+flock -w 60 9
+
+switch_link() {
+  ln -sfnT "$1" "$2.next"
+  mv -Tf "$2.next" "$2"
+}
+
+healthy() {
+  local url=http://127.0.0.1:8017 endpoint=aircraft
+  if [[ -f current/server/src/flypaper/iss.py ]]; then endpoint=iss; fi
+  systemctl is-active --quiet flypaper.service &&
+    curl -fsS --max-time 3 "$url/" | cmp -s - current/public/index.html &&
+    curl -fsS --max-time 6 "$url/api/$endpoint" |
+      python3 -c 'import json, sys; sys.exit(sys.argv[1] not in json.load(sys.stdin))' "$endpoint"
+}
+
+restart() {
+  sudo -n /usr/bin/systemctl restart flypaper.service || return 1
+  for attempt in {1..15}; do
+    sleep 1
+    if healthy; then return 0; fi
+  done
+  return 1
+}
+
+old=$(readlink -e current)
+if [[ ${1:-} == rollback ]]; then
+  # Only available locally. The SSH forced command never passes arguments.
+  release=$(readlink -e previous)
+else
+  sha=${SSH_ORIGINAL_COMMAND:-}
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || exit 2
+  git_repo=https://github.com/B0RISbl4/Flypaper.git
+  repo=cache/repo.git
+  export GIT_TERMINAL_PROMPT=0 PIP_CACHE_DIR="$PWD/cache/pip"
+  git -C "$repo" fetch --quiet --no-tags "$git_repo" +refs/heads/main:refs/heads/main
+  [[ $(git -C "$repo" rev-parse refs/heads/main) == "$sha" ]] || {
+    echo "Commit is no longer the tip of main." >&2
+    exit 1
+  }
+  release=$(mktemp -d "$PWD/releases/$sha.XXXXXXXX")
+  trap 'rm -rf -- "$release"' EXIT
+  git -C "$repo" archive "$sha" public server | tar -x -C "$release"
+  python3 -m venv "$release/venv"
+  "$release/venv/bin/python" -m pip install -q --disable-pip-version-check "$release/server"
+  "$release/venv/bin/python" -c 'import flypaper.app, flypaper.pollers'
+  test -s "$release/public/index.html"
+  [[ $(git ls-remote --exit-code "$git_repo" refs/heads/main | cut -f1) == "$sha" ]] || exit 1
+  chmod 755 "$release"
+  trap - EXIT
+fi
+
+restore() {
+  echo "Health check failed. Restoring previous release." >&2
+  switch_link "$old" current
+  restart || echo "Rollback failed. Check flypaper.service." >&2
+}
+trap restore EXIT
+switch_link "$release" current
+restart || exit 1
+trap - EXIT
+switch_link "$old" previous
+echo "Flypaper is healthy: ${release##*/}"
+
+# Retain the active and previous releases. The original installation lives in /opt.
+for dir in "$PWD"/releases/*; do
+  [[ -d $dir && $dir != "$old" && $dir != "$release" ]] || continue
+  [[ ${dir##*/} =~ ^[0-9a-f]{40}\.[a-zA-Z0-9]{8}$ ]] || continue
+  rm -rf -- "$dir"
+done
