@@ -1,22 +1,60 @@
-from unittest.mock import patch
+import pytest
 
-from flypaper.registration import REGISTRATION_PARSER, registration_country
-
-
-def test_registration_is_parsed_by_flydenity():
-    assert registration_country("RA-73182") == ("Russia", "RU")
-    assert registration_country("tc-lsa ") == ("Turkey", "TR")
+from flypaper.registration import registration_country
+from flypaper.registration_marks import MARKS
 
 
-def test_empty_registration():
-    assert registration_country("") == ("", "")
+@pytest.mark.parametrize("number, country, iso2", [
+    ("UP-B3733", "Kazakhstan", "KZ"),
+    (" upb3733 ", "Kazakhstan", "KZ"),
+    ("UP – A1234", "Kazakhstan", "KZ"),
+    ("RA-73182", "Russia", "RU"),
+    ("rf 12345", "Russia", "RU"),
+    ("tc-lsa ", "Turkey", "TR"),
+    ("9H‑ABC", "Malta", "MT"),
+    ("9XR-WP", "Rwanda", "RW"),
+    ("RDPL-34188", "Laos", "LA"),
+    ("N1", "United States", "US"),
+    ("N123AB", "United States", "US"),
+    ("JA801A", "Japan", "JP"),
+    ("HL8015", "South Korea", "KR"),
+    ("VN-A321", "Vietnam", "VN"),
+    ("VH-OQA", "Australia", "AU"),
+    ("ZS-SAA", "South Africa", "ZA"),
+    ("ZK-NZA", "New Zealand", "NZ"),
+    ("PR-GTA", "Brazil", "BR"),
+    ("PHBXA", "Netherlands", "NL"),
+    ("P4-KCA", "Aruba", "AW"),
+    ("D-2345", "Germany", "DE"),
+    ("D2-ABC", "Angola", "AO"),
+    ("D2ABC", "Angola", "AO"),
+    ("C-FABC", "Canada", "CA"),
+    ("CC-BGA", "Chile", "CL"),
+    ("VP-BXY", "Bermuda", "BM"),
+    ("VQBXY", "Bermuda", "BM"),
+    ("VP-CXY", "Cayman Islands", "KY"),
+    ("B-LAB", "Hong Kong", "HK"),
+    ("B-MBA", "Macao", "MO"),
+    ("B-30AC", "China", "CN"),
+    ("B-11101", "Taiwan", "TW"),
+    ("HB-JAA", "Switzerland", "CH"),
+    ("PJ-WIN", "Curaçao / Sint Maarten", ""),
+])
+def test_registration_country(number, country, iso2):
+    assert registration_country(number) == (country, iso2)
 
 
-def test_parser_errors_are_not_raised():
-    with patch.object(REGISTRATION_PARSER, "parse", side_effect=ValueError("bad registration")):
-        assert registration_country("RA-73182") == ("", "")
+def test_all_marks_support_unfamiliar_suffixes_and_compact_numbers():
+    for mark, expected in MARKS.items():
+        prefix = mark if "-" in mark else mark + "-"
+        for suffix in ("W1", "W1234", "W1234XZ"):
+            assert registration_country(prefix + suffix) == expected, mark
+            assert registration_country(prefix.replace("-", "") + suffix) == expected, mark
 
 
-def test_unrecognized_registration():
-    with patch.object(REGISTRATION_PARSER, "parse", return_value=None):
-        assert registration_country("XX-0000") == ("", "")
+@pytest.mark.parametrize("number", [
+    None, "", " ", "N/A", "UNKNOWN", "BLOCKED", "PRIVATE", "XX-0000", "123456",
+    "UP", "UP-", "VP-B", "PH", "D2", "D--ABCD", "TC-??", "NOT-REAL",
+])
+def test_incomplete_or_unrecognized_registration(number):
+    assert registration_country(number) == ("", "")

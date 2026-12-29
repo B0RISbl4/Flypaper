@@ -17,7 +17,7 @@ for (let i = 0; i < CATALOG.length; i += 4) {
     vector: equatorialVector(ra / 100, dec / 100),
     magnitude: magnitude / 10,
     color: rgb(bv < 3 ? mix(BLUE, WHITE, clamp((bv + 3) / 6)) : mix(WHITE, ORANGE, clamp((bv - 3) / 13))),
-    speed: between(1.4, 4) / 1000,           // мерцание, рад/мс
+    speed: between(.35, 1) / 1000,           // рад/мс, цикл мерцания 6–18 с
     phase: between(0, 2 * Math.PI),
   });
 }
@@ -51,12 +51,12 @@ export function updateStars(date, lat, lon, project, sunAltitude, moon) {
       const excess = limit - magnitude - extinction(altitude);               // запас яркости над пределом зрения
       if (excess <= 0) return;
       const [x, y] = project(azimuth, altitude);
-      if (x < 0 || x > W || y < 0 || moon && Math.hypot(x - moon[0], y - moon[1]) < moon[2] * 1.1) return;
+      if (x < 0 || x > W || y < 0 || y > H || moon && Math.hypot(x - moon[0], y - moon[1]) < moon[2] * 1.1) return;
       visible.push({
         x, y, color, speed, phase,
         light: clamp(.2 + .24 * excess),
         radius: unit * (.8 + .36 * Math.max(0, excess - 1.5)),
-        depth: speed && .12 + .3 * clamp(1 - altitude / 30),                 // у горизонта мерцают сильнее, планеты — нет
+        depth: speed && .64 + .2 * clamp(1 - altitude / 30),                  // у горизонта мерцают сильнее, планеты — нет
       });
     });
   }
@@ -79,10 +79,13 @@ function twinkle(now) {
   context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   context.clearRect(0, 0, canvas.width, canvas.height);
   for (const { x, y, color, speed, phase, light, radius, depth } of visible) {
-    context.globalAlpha = light * (1 - depth * (.5 + .5 * Math.sin(now * speed + phase)));
+    const pulse = speed ? Math.sin(now * speed + phase) : 0;
+    context.globalAlpha = light * (1 - depth * (.5 - .5 * pulse));
     context.fillStyle = color;
     context.beginPath();
-    context.arc(x, y, radius, 0, 2 * Math.PI);
+    // У мелких звёзд смена яркости заметнее, если в максимуме растёт и светлая точка.
+    const r = speed ? radius * (1.07 + .15 * pulse) : radius;
+    context.arc(x, y, r, 0, 2 * Math.PI);
     context.fill();
   }
 }

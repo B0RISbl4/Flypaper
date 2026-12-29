@@ -1,12 +1,10 @@
-from types import SimpleNamespace
+from urllib.error import HTTPError
 
 from flypaper.ratelimit import is_rate_limited, poll_delay
 
 
 def http_error(status, headers=None):
-    error = Exception("http")
-    error.response = SimpleNamespace(status_code=status, headers=headers or {})
-    return error
+    return HTTPError("https://example.test", status, "http", headers or {}, None)
 
 
 def test_no_error_uses_base_interval():
