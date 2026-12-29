@@ -5,7 +5,7 @@ const LOW = [255, 178, 118], HIGH = [255, 255, 255];       // у горизон�
 
 // Карта поверхности в равнопромежуточной проекции, долгота 0 посередине.
 const image = new Image();
-image.src = new URL("../../img/moon.jpg", import.meta.url).href;
+image.src = new URL("../../img/moon.png", import.meta.url).href;
 
 // Карта, уменьшенная до подробности диска: без этого мелкие кратеры превращаются в шум.
 let map = null, mapFor = 0;

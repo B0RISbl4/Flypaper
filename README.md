@@ -17,7 +17,7 @@ public/                         корень сайта — сервер отд�
     │                           iss.js (пролёты МКС),
     │                           star-catalog.js (координаты и блеск 2900 звёзд, Yale Bright Star Catalogue)
     └── img/
-        ├── moon.jpg            карта Луны (NASA’s Scientific Visualization Studio, CGI Moon Kit)
+        ├── moon.png            постерная карта Луны в 8 оттенках серого на основе CGI Moon Kit (NASA’s Scientific Visualization Studio)
         ├── liveries/           хвосты авиакомпаний по коду IATA: XX.png + empty.png
         └── shapes/             силуэты самолётов по типу ICAO
 
