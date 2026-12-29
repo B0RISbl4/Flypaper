@@ -1,8 +1,10 @@
 import json
+import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .iss import track
 from .pollers import State
 
 # Типы задаём явно: на Windows mimetypes берёт их из реестра, и там .js бывает
@@ -35,6 +37,8 @@ class Handler(SimpleHTTPRequestHandler):
 
         if path == "/api/aircraft":
             return self.send_json({"aircraft": self.state.aircraft})
+        if path == "/api/iss":
+            return self.send_json({"iss": track(self.state.orbit, time.time())})
 
         return super().do_GET()
 

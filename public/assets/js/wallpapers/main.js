@@ -3,11 +3,12 @@ import { skyAt } from "./sky.js";
 import { observe } from "./astronomy.js";
 import { drawMoon } from "./moon.js";
 import { createStars, updateStars } from "./stars.js";
+import { createISS } from "./iss.js";
 import { bank, CLOUD_LAYERS } from "./clouds.js";
 import { DEMO_FLIGHTS } from "./demo.js";
 
 const LAT = 59.938744, LON = 30.314166;      // те же, что в server/src/flypaper/config.py
-const VIEW = 245, FOV = 110, HOR = .78;      // азимут центра экрана, наименьшая ширина обзора, высота горизонта
+const VIEW = 245, FOV = 110, HOR = 1;         // азимут центра экрана, наименьшая ширина обзора, высота горизонта
 const TOP_ALT = 60;                          // высота над горизонтом у верхнего края экрана, градусы
 const RAD = Math.PI / 180;
 const DISC = .026 / .2666;                   // радиус светила: доля меньшей стороны экрана на градус (≈ ×6 к реальному)
@@ -23,6 +24,7 @@ const $ = id => document.getElementById(id);
 const poster = $("poster");
 
 createStars($("stars"));
+const drawISS = createISS($("iss"), LAT, LON, project);
 poster.style.setProperty("--horizon", `${HOR * 100}%`);
 
 // Небо → экран в пикселях. Стереографическая проекция не искажает созвездия и оставляет горизонт прямым.
@@ -121,7 +123,8 @@ addEventListener("deviceorientation", e => {
 let planeFlight = null;
 let planeFlightStarted = null;
 const PLANE_FLIGHT_MS = 90000;
-(function animate() {
+(function animate(now = performance.now()) {
+  drawISS(now);
   currentX += (targetX - currentX) * .07;
   currentY += (targetY - currentY) * .07;
   layers.forEach(([el, d]) => {

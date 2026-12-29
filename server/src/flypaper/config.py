@@ -10,5 +10,8 @@ PUBLIC_DIR = Path(os.environ.get("FLYPAPER_PUBLIC_DIR", PROJECT_ROOT / "public")
 LAT, LON = 59.938744, 30.314166
 RADIUS_M = 75_000
 AIRCRAFT_POLL_S = 10
+ISS_POLL_S = 2 * 3600       # CelesTrak публикует обновления GP каждые два часа
+ISS_MAX_AGE_S = 3 * 86400
+ISS_CACHE = Path.home() / ".cache" / "flypaper" / "iss.csv"
 
 MAX_RATE_LIMIT_BACKOFF_S = 15 * 60

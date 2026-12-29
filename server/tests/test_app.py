@@ -58,3 +58,10 @@ def test_aircraft_api_returns_current_state(site):
     assert json.loads(get("/api/aircraft")[2]) == {"aircraft": None}
     state.aircraft = {"callsign": "SBI1037"}
     assert json.loads(get("/api/aircraft?t=1")[2]) == {"aircraft": {"callsign": "SBI1037"}}
+
+
+def test_iss_api_without_orbit(site):
+    _, get = site
+    status, ctype, body = get("/api/iss")
+    assert status == 200 and ctype.startswith("application/json")
+    assert json.loads(body) == {"iss": None}

@@ -93,13 +93,38 @@ function earthFrame(date, lat, lon) {
   const node = (125.0445479 - 1934.1362891 * T) * RAD;                       // восходящий узел орбиты Луны
   const nutation = (-17.2 * Math.sin(node) - 1.32 * Math.sin(2 * (280.4665 + 36000.7698 * T) * RAD)) / 3600;
   const obliquity = (23.4392911 - .0130042 * T + 9.2 / 3600 * Math.cos(node)) * RAD;
-  const siderealTime = (280.46061837 + 360.98564736629 * days + nutation * Math.cos(obliquity) + lon) * RAD;
+  const meanSidereal = (280.46061837 + 360.98564736629 * days + lon) * RAD;
+  const siderealTime = meanSidereal + nutation * Math.cos(obliquity) * RAD;
 
   // Эклиптика → экватор → меридиан наблюдателя → горизонт (восток, север, зенит).
   const latitude = lat * RAD, sinLat = Math.sin(latitude), cosLat = Math.cos(latitude);
   const toMeridian = v => rotateZ(rotateX(v, obliquity), -siderealTime);
   const toHorizon = ([x, y, z]) => [y, z * cosLat - x * sinLat, x * cosLat + z * sinLat];
-  return { T, node, nutation, sinLat, cosLat, toMeridian, toHorizon };
+  const curvature = EARTH_RADIUS / Math.hypot(cosLat, (1 - FLATTENING) * sinLat);
+  const observer = [curvature * cosLat, 0, curvature * (1 - FLATTENING) ** 2 * sinLat];
+  return { T, node, nutation, meanSidereal, observer, toMeridian, toHorizon };
+}
+
+// В системе TEME угол вращения Земли отсчитывается от среднего равноденствия.
+export function observeISS(date, lat, lon, teme) {
+  const { T, nutation, meanSidereal, observer, toMeridian, toHorizon } = earthFrame(date, lat, lon);
+  const station = rotateZ(teme, -meanSidereal);
+  const sight = toHorizon(minus(station, observer));
+  if (sight[2] <= 0) return null;
+  const sun = toMeridian(sunPosition(T, nutation));
+  const sunAltitude = appearance(toHorizon(minus(sun, observer)), SUN_RADIUS).trueAltitude;
+  if (sunAltitude >= -4) return null;
+
+  // Вид с МКС: насколько солнечный диск поднялся над краем Земли.
+  // Растянем полярную ось эллипсоида до экваториального радиуса.
+  const stretch = ([x, y, z]) => [x, y, z / (1 - FLATTENING)];
+  const earth = stretch(station), sunlight = stretch(minus(sun, station));
+  const separation = Math.atan2(Math.hypot(...cross(earth, sunlight)), -dot(earth, sunlight));
+  const clearance = separation - Math.asin(EARTH_RADIUS / Math.hypot(...earth));
+  const solarRadius = Math.asin(SUN_RADIUS / Math.hypot(...sunlight));
+  if (clearance <= -solarRadius) return null;
+  const lit = Math.min(1, .5 + clearance / (2 * solarRadius));
+  return { ...appearance(sight, 0), distance: Math.hypot(...sight), sunAltitude, lit };
 }
 
 // Направление на звезду (прямое восхождение и склонение J2000, градусы) в эклиптических координатах.
@@ -118,11 +143,9 @@ export function observeStars(date, lat, lon, vectors) {
 }
 
 export function observe(date, lat, lon) {
-  const { T, node, nutation, sinLat, cosLat, toMeridian, toHorizon } = earthFrame(date, lat, lon);
+  const { T, node, nutation, observer, toMeridian, toHorizon } = earthFrame(date, lat, lon);
 
   // Луна близко: с поверхности Земли она видна на величину до градуса в стороне от «геоцентрической».
-  const curvature = EARTH_RADIUS / Math.hypot(cosLat, (1 - FLATTENING) * sinLat);
-  const observer = [curvature * cosLat, 0, curvature * (1 - FLATTENING) ** 2 * sinLat];
   const fromObserver = v => toHorizon(minus(toMeridian(v), observer));
 
   const [moonEcliptic, F] = moonPosition(T, nutation);

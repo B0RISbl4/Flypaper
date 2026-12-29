@@ -10,6 +10,7 @@ requires-python = ">=3.10"
 dependencies = [
     "FlightRadarAPI>=1.6",
     "flydenity==0.1.6",
+    "sgp4>=2.24,<3",
 ]
 
 [project.optional-dependencies]

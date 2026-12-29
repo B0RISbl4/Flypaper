@@ -7,6 +7,7 @@ from FlightRadarAPI import FlightRadar24API
 
 from .config import AIRCRAFT_POLL_S
 from .flights import DETAIL_FIELDS, fetch_nearby
+from .iss import Orbit, poll_iss
 from .ratelimit import is_rate_limited, poll_delay
 
 log = logging.getLogger(__name__)
@@ -15,6 +16,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class State:
     aircraft: dict | None = None
+    orbit: Orbit | None = None
 
 
 def carry_over_details(selected: dict | None, previous: dict | None) -> dict | None:
@@ -54,4 +56,5 @@ def poll_aircraft(state: State) -> None:
 
 
 def start(state: State) -> None:
+    threading.Thread(target=poll_iss, args=(state,), name="poll_iss", daemon=True).start()
     threading.Thread(target=poll_aircraft, args=(state,), name="poll_aircraft", daemon=True).start()
